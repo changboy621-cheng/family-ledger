@@ -6,6 +6,8 @@ import {
   combineSummaries,
   computeBudgetProgress,
   computeSavings,
+  computeSpendable,
+  latestTransactions,
   findBudgetAmount,
   monthElapsedRatio,
   parseBudgetInput,
@@ -178,5 +180,52 @@ describe('monthElapsedRatio / parseBudgetInput', () => {
     expect(parseBudgetInput('12.345', 'USD')).toBe(12.35);
     expect(parseBudgetInput('abc', 'TWD')).toBeNull();
     expect(parseBudgetInput('-5', 'TWD')).toBeNull();
+  });
+});
+
+describe('computeSpendable（首頁：這個月還能花）', () => {
+  const dec28 = new Date(2026, 11, 28);
+
+  it('家庭總預算＋我的個人總預算，扣掉兩本帳本月支出；含今天剩 4 天', () => {
+    const budgets = [
+      budget({ amount: 30000 }),
+      budget({ id: 'p', ledger_type: 'personal', owner_id: 'u1', amount: 15000 }),
+      budget({ id: 'c', category_id: 'food', amount: 8000 }) // 類別預算不算進總額
+    ];
+    const result = computeSpendable(
+      budgets,
+      'u1',
+      [tx({ amount: 24310 }), tx({ type: 'income', amount: 50000 })],
+      [tx({ ledger_type: 'personal', amount: 8210 }), tx({ ledger_type: 'personal', currency: 'USD', amount: 99 })],
+      dec28
+    );
+    expect(result).toEqual({ budget: 45000, spent: 32520, remaining: 12480, daysLeft: 4, perDay: 3120, ratio: 32520 / 45000 });
+  });
+
+  it('沒有總預算的帳本，支出不算進來；兩本都沒有回傳 null', () => {
+    const familyOnly = computeSpendable([budget({ amount: 10000 })], 'u1', [tx({ amount: 3000 })], [tx({ amount: 9999 })], dec28);
+    expect(familyOnly?.spent).toBe(3000);
+    expect(computeSpendable([], 'u1', [tx({})], [], dec28)).toBeNull();
+    // 別人的個人預算不算
+    expect(computeSpendable([budget({ ledger_type: 'personal', owner_id: 'u2' })], 'u1', [], [], dec28)).toBeNull();
+  });
+
+  it('超支時還能花為負、每天可花為 0', () => {
+    const result = computeSpendable([budget({ amount: 1000 })], 'u1', [tx({ amount: 1500 })], [], dec28);
+    expect(result?.remaining).toBe(-500);
+    expect(result?.perDay).toBe(0);
+  });
+});
+
+describe('latestTransactions', () => {
+  it('合併兩本帳，依日期再依建立時間由新到舊取前 n 筆', () => {
+    const list = latestTransactions(
+      [
+        [tx({ id: 'a', transaction_date: '2026-12-27' }), tx({ id: 'b', transaction_date: '2026-12-28', created_at: '2026-12-28T01:00:00Z' })],
+        [tx({ id: 'c', transaction_date: '2026-12-28', created_at: '2026-12-28T09:00:00Z' }), tx({ id: 'd', transaction_date: '2026-12-01' })]
+      ],
+      3
+    );
+    expect(list.map((item) => item.id)).toEqual(['c', 'b', 'a']);
   });
 });

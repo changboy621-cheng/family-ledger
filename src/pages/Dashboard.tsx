@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import type { LedgerType } from '../types';
+import { useMemo, useState } from 'react';
+import type { LedgerType, Transaction } from '../types';
+import { getErrorMessage } from '../lib/errors';
 import { currentYearMonth } from '../lib/utils';
 import { useAuth } from '../hooks/useAuth';
 import { createdToastMessage, useTransactions } from '../hooks/useTransactions';
@@ -17,7 +18,9 @@ import { TransactionSearchModal, type CategoryDetailTarget } from '../components
 import { useUIStore } from '../store/uiStore';
 import { useBudgets } from '../hooks/useBudgets';
 import { useCategories } from '../hooks/useCategories';
-import { monthElapsedRatio } from '../lib/budget';
+import { computeSpendable, latestTransactions, monthElapsedRatio } from '../lib/budget';
+import { SpendableHero } from '../components/budget/SpendableHero';
+import { RecentTransactions } from '../components/transaction/RecentTransactions';
 import { SavingsCard } from '../components/budget/SavingsCard';
 import { BudgetProgressCard } from '../components/budget/BudgetProgressCard';
 import { DashboardShortcuts } from '../components/budget/DashboardShortcuts';
@@ -32,6 +35,7 @@ export function Dashboard() {
   const { profile, family } = useAuth();
   const [formLedgerType, setFormLedgerType] = useState<LedgerType | null>(null);
   const [categoryDrill, setCategoryDrill] = useState<CategoryDrillTarget | null>(null);
+  const [editing, setEditing] = useState<Transaction | null>(null);
   const yearMonth = currentYearMonth();
   const familyTransactions = useTransactions('family', yearMonth);
   const personalTransactions = useTransactions('personal', yearMonth);
@@ -52,8 +56,30 @@ export function Dashboard() {
     !personalTransactions.error;
   // 恰為 1 名成員才算 solo：載入中或查詢失敗時 members 為空（length 0），不會誤顯示邀請卡。
   const isSoloFamily = members.length === 1;
-  const hasTransactionThisMonth =
-    familyTransactions.transactions.length > 0 || personalTransactions.transactions.length > 0;
+  const recent = useMemo(
+    () => latestTransactions([familyTransactions.transactions, personalTransactions.transactions], 5),
+    [familyTransactions.transactions, personalTransactions.transactions]
+  );
+  const spendable = useMemo(
+    () =>
+      profile
+        ? computeSpendable(budgets, profile.id, familyTransactions.transactions, personalTransactions.transactions)
+        : null,
+    [budgets, profile, familyTransactions.transactions, personalTransactions.transactions]
+  );
+
+  async function handleEdit(input: Parameters<typeof familyTransactions.createTransaction>[0]) {
+    if (!editing) return;
+    // 與帳本頁相同：用這筆原本所在帳本的 update；畫面靠即時同步更新。
+    const ledger = editing.ledger_type === 'family' ? familyTransactions : personalTransactions;
+    try {
+      await ledger.updateTransaction({ id: editing.id, ...input });
+      showToast('交易已更新');
+      setEditing(null);
+    } catch (error) {
+      showToast(getErrorMessage(error, '更新失敗，請稍後再試。'), 'error');
+    }
+  }
 
   async function handleCreate(input: Parameters<typeof familyTransactions.createTransaction>[0]) {
     saveLastLedgerType(input.ledger_type);
@@ -74,6 +100,8 @@ export function Dashboard() {
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">你好，{profile?.display_name ?? '家人'}</h1>
         <p className="mt-1 text-sm text-slate-500">{family?.name ?? '我們的家'} · 這個月的花費都在這裡</p>
       </header>
+
+      {ledgersReady && profile ? <SpendableHero spendable={spendable} monthElapsed={monthElapsedRatio()} /> : null}
 
       <section className="grid grid-cols-2 gap-3">
         {familyTransactions.error ? (
@@ -106,11 +134,7 @@ export function Dashboard() {
         </section>
       ) : null}
 
-      {ledgersReady && !hasTransactionThisMonth ? (
-        <section className="rounded-xl border border-dashed border-slate-300 bg-card p-5 text-center text-sm text-slate-600">
-          這個月還沒有交易，點右下角的「＋」記一筆吧！
-        </section>
-      ) : null}
+      {ledgersReady ? <RecentTransactions transactions={recent} onEdit={setEditing} /> : null}
 
       {ledgersReady && isSoloFamily ? <FamilyInvite variant="card" /> : null}
 
@@ -152,6 +176,15 @@ export function Dashboard() {
           initialLedgerType={formLedgerType}
           onSubmit={handleCreate}
           onClose={() => setFormLedgerType(null)}
+        />
+      ) : null}
+
+      {editing ? (
+        <TransactionForm
+          initialLedgerType={editing.ledger_type}
+          initialTransaction={editing}
+          onSubmit={handleEdit}
+          onClose={() => setEditing(null)}
         />
       ) : null}
 

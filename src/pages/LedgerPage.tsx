@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Lock, MapPin, Search, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Currency, LedgerType, Transaction } from '../types';
@@ -15,6 +15,8 @@ import { LedgerAnalysis } from '../components/transaction/LedgerAnalysis';
 import { TransactionSearchModal, type CategoryDetailTarget } from '../components/transaction/TransactionSearchModal';
 import { CollapsibleSection } from '../components/common/CollapsibleSection';
 import { useUIStore } from '../store/uiStore';
+import { getErrorMessage } from '../lib/errors';
+import { saveLastLedgerView } from '../lib/lastLedger';
 
 interface LedgerPageProps {
   ledgerType: LedgerType;
@@ -40,6 +42,8 @@ export function LedgerPage({ ledgerType }: LedgerPageProps) {
   const analysis = useLedgerAnalysis(analysisTransactions, yearMonth);
   const isFamily = ledgerType === 'family';
   const showToast = useUIStore((state) => state.showToast);
+  // 底部導覽的「帳本」會回到上次看的那本。
+  useEffect(() => saveLastLedgerView(ledgerType), [ledgerType]);
   // 只顯示有金額的幣別；都沒有時至少顯示 TWD，避免空卡
   const activeCurrencies = useMemo(() => {
     const active = CURRENCIES.filter(
@@ -70,22 +74,39 @@ export function LedgerPage({ ledgerType }: LedgerPageProps) {
       setEditingTransaction(null);
       setShowForm(false);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '更新失敗，請稍後再試。', 'error');
+      showToast(getErrorMessage(error, '更新失敗，請稍後再試。'), 'error');
     }
   }
 
   return (
     <div className="grid gap-5">
-      <header className="flex flex-wrap items-center gap-3 pt-2">
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{isFamily ? '家庭帳本' : '個人帳本'}</h1>
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-            isFamily ? 'bg-familySoft text-family' : 'bg-personalSoft text-personal'
-          }`}
-        >
-          {isFamily ? <Users className="h-3.5 w-3.5" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-          {isFamily ? '兩人都看得到' : '只有你看得到'}
-        </span>
+      <header className="grid gap-3 pt-2">
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">帳本</h1>
+        {/* 家庭／個人合併成同一頁，用頁內切換；保留雙色＋圖示＋文字，顏色不是唯一的辨識方式。 */}
+        <nav aria-label="選擇帳本" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+          {(['family', 'personal'] as LedgerType[]).map((option) => {
+            const active = option === ledgerType;
+            const Icon = option === 'family' ? Users : Lock;
+            return (
+              <Link
+                key={option}
+                to={option === 'family' ? '/family' : '/personal'}
+                replace
+                aria-current={active ? 'page' : undefined}
+                className={`grid justify-items-center rounded-lg px-2 py-2 transition ${
+                  active ? `${option === 'family' ? 'bg-family' : 'bg-personal'} text-white shadow-sm` : 'text-slate-600'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-sm font-bold">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {active ? '✓ ' : ''}
+                  {option === 'family' ? '家庭帳本' : '個人帳本'}
+                </span>
+                <span className="text-xs opacity-90">{option === 'family' ? '兩人都看得到' : '只有你看得到'}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </header>
 
       <div className="flex items-stretch gap-2">
@@ -150,8 +171,8 @@ export function LedgerPage({ ledgerType }: LedgerPageProps) {
         ))}
       </div>
 
-      {/* 最近支出明細移到圖表上方，預設收合、有需要再打開。 */}
-      <CollapsibleSection title="最近支出明細" subtitle="本月每一筆交易">
+      {/* 明細預設展開：打開帳本就看得到自己記的帳；圖表分析維持收合。 */}
+      <CollapsibleSection title="本月明細" subtitle="本月每一筆交易，依日期排列" defaultOpen>
         <TransactionList
           groupedTransactions={groupedTransactions}
           loading={loading}
