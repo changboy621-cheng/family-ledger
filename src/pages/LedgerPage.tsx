@@ -27,6 +27,7 @@ export function LedgerPage({ ledgerType }: LedgerPageProps) {
   const [currencyFilter, setCurrencyFilter] = useState<Currency | 'all'>('all');
   const [showForm, setShowForm] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [copySource, setCopySource] = useState<Transaction | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [categoryTarget, setCategoryTarget] = useState<CategoryDetailTarget | null>(null);
   const {
@@ -60,6 +61,12 @@ export function LedgerPage({ ledgerType }: LedgerPageProps) {
   }
 
   const { pendingIds, requestDelete } = usePendingDelete(deleteTransaction);
+
+  const handleDuplicate = useCallback((transaction: Transaction) => {
+    setEditingTransaction(null);
+    setCopySource(transaction);
+    setShowForm(true);
+  }, []);
 
   const handleSelectEdit = useCallback((transaction: Transaction) => {
     setEditingTransaction(transaction);
@@ -180,6 +187,7 @@ export function LedgerPage({ ledgerType }: LedgerPageProps) {
           onRetry={loadTransactions}
           onDelete={requestDelete}
           onEdit={handleSelectEdit}
+          onDuplicate={handleDuplicate}
           hiddenIds={pendingIds}
         />
       </CollapsibleSection>
@@ -202,11 +210,13 @@ export function LedgerPage({ ledgerType }: LedgerPageProps) {
         <TransactionForm
           initialLedgerType={editingTransaction?.ledger_type ?? ledgerType}
           initialTransaction={editingTransaction}
+          copyFrom={copySource}
           onSubmit={editingTransaction ? handleEdit : handleCreate}
           onDelete={deleteTransaction}
           onClose={() => {
             setShowForm(false);
             setEditingTransaction(null);
+            setCopySource(null);
           }}
         />
       ) : null}

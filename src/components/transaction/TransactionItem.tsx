@@ -4,7 +4,7 @@ import { formatAmount } from '../../lib/currency';
 import { DEFAULT_AVATAR_COLOR, paymentMethodLabel } from '../../lib/constants';
 import { splitHighlight } from '../../lib/search';
 import { CurrencyBadge } from '../common/CurrencyBadge';
-import { MapPin, Pencil, ReceiptText, Trash2 } from 'lucide-react';
+import { CopyPlus, MapPin, Pencil, ReceiptText, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 /** 收據照片在私有 bucket：開啟時才換一個 5 分鐘有效的網址。先開空白分頁，避免手機擋彈出視窗。 */
@@ -23,6 +23,8 @@ async function openReceipt(path: string) {
 interface TransactionItemProps {
   transaction: Transaction;
   onDelete?: (transactionId: string) => void;
+  /** 「再記一筆一樣的」：用這筆當範本開新增表單。 */
+  onDuplicate?: (transaction: Transaction) => void;
   onEdit?: (transaction: Transaction) => void;
   /** 實際記帳人的名稱（與歸屬人不同時才會傳入），用於顯示「○○ 代記」 */
   recorderName?: string;
@@ -30,7 +32,7 @@ interface TransactionItemProps {
   highlightKeyword?: string;
 }
 
-function TransactionItemBase({ transaction, onDelete, onEdit, recorderName, highlightKeyword }: TransactionItemProps) {
+function TransactionItemBase({ transaction, onDelete, onEdit, onDuplicate, recorderName, highlightKeyword }: TransactionItemProps) {
   const isExpense = transaction.type === 'expense';
   // 備註預設單行截斷（不撐開版面），點一下切換顯示全文。
   const [noteExpanded, setNoteExpanded] = useState(false);
@@ -112,7 +114,7 @@ function TransactionItemBase({ transaction, onDelete, onEdit, recorderName, high
               {formatAmount(Number(transaction.amount), transaction.currency)}
             </strong>
           </div>
-          {onEdit || onDelete || transaction.receipt_url ? (
+          {onEdit || onDelete || onDuplicate || transaction.receipt_url ? (
             <div className="flex items-center gap-2">
               {transaction.receipt_url ? (
                 <button
@@ -123,6 +125,17 @@ function TransactionItemBase({ transaction, onDelete, onEdit, recorderName, high
                   title="查看收據照片"
                 >
                   <ReceiptText className="h-4 w-4" />
+                </button>
+              ) : null}
+              {onDuplicate ? (
+                <button
+                  className="grid h-10 w-10 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-900"
+                  type="button"
+                  onClick={() => onDuplicate(transaction)}
+                  aria-label="再記一筆一樣的"
+                  title="再記一筆一樣的（日期用今天）"
+                >
+                  <CopyPlus className="h-4 w-4" />
                 </button>
               ) : null}
               {onEdit ? (

@@ -10,6 +10,7 @@ interface TransactionListProps {
   onRetry?: () => void;
   onDelete?: (transactionId: string) => void;
   onEdit?: (transaction: Transaction) => void;
+  onDuplicate?: (transaction: Transaction) => void;
   hiddenIds?: string[];
 }
 
@@ -20,6 +21,7 @@ function TransactionListBase({
   onRetry,
   onDelete,
   onEdit,
+  onDuplicate,
   hiddenIds = []
 }: TransactionListProps) {
   const { members } = useFamilyMembers();
@@ -73,6 +75,7 @@ function TransactionListBase({
                 transaction={transaction}
                 onDelete={onDelete}
                 onEdit={onEdit}
+                onDuplicate={onDuplicate}
                 recorderName={transaction.recorded_by ? memberNames[transaction.recorded_by] : undefined}
               />
             ))}

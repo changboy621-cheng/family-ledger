@@ -35,18 +35,22 @@ interface TransactionFormProps {
   initialTransaction?: Transaction | null;
   /** 有傳入時，編輯支出可「移到旅遊帳本」（搬過去後用它刪掉原本那筆）。 */
   onDelete?: (transactionId: string) => Promise<void>;
+  /** 「再記一筆一樣的」：帶入這筆的帳本、收支、金額、類別、付款與備註，日期用今天，存成新的一筆。 */
+  copyFrom?: Transaction | null;
 }
 
-export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialTransaction, onDelete }: TransactionFormProps) {
+export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialTransaction, onDelete, copyFrom }: TransactionFormProps) {
+  // 欄位初值：編輯用原本那筆；複製用來源那筆（但日期、發票、照片、地點不沿用）。
+  const seed = initialTransaction ?? copyFrom ?? null;
   const profile = useAuthStore((state) => state.profile);
-  const [ledgerType, setLedgerType] = useState<LedgerType>(initialTransaction?.ledger_type ?? initialLedgerType);
-  const [type, setType] = useState<TransactionType>(initialTransaction?.type ?? 'expense');
-  const [currency, setCurrency] = useState<Currency>(initialTransaction?.currency ?? profile?.default_currency ?? 'TWD');
-  const [amount, setAmount] = useState(initialTransaction ? String(initialTransaction.amount) : '');
-  const [categoryId, setCategoryId] = useState(initialTransaction?.category_id ?? '');
+  const [ledgerType, setLedgerType] = useState<LedgerType>(seed?.ledger_type ?? initialLedgerType);
+  const [type, setType] = useState<TransactionType>(seed?.type ?? 'expense');
+  const [currency, setCurrency] = useState<Currency>(seed?.currency ?? profile?.default_currency ?? 'TWD');
+  const [amount, setAmount] = useState(seed ? String(seed.amount) : '');
+  const [categoryId, setCategoryId] = useState(seed?.category_id ?? '');
   const [transactionDate, setTransactionDate] = useState(initialTransaction?.transaction_date ?? todayISO());
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialTransaction?.payment_method ?? 'cash');
-  const [note, setNote] = useState(initialTransaction?.note ?? '');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(seed?.payment_method ?? 'cash');
+  const [note, setNote] = useState(seed?.note ?? '');
   const [ownerId, setOwnerId] = useState(initialTransaction?.owner_id ?? profile?.id ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -70,8 +74,8 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
   const { activeAccounts, status: accountStatus } = useAccounts();
   const accountChoices = activeAccounts.filter((account) => account.currency === currency);
   const accountsEnabled = accountStatus === 'ready' && activeAccounts.length > 0;
-  const [accountId, setAccountId] = useState<string | null>(initialTransaction ? initialTransaction.account_id ?? null : null);
-  const [accountTouched, setAccountTouched] = useState(Boolean(initialTransaction));
+  const [accountId, setAccountId] = useState<string | null>(seed ? seed.account_id ?? null : null);
+  const [accountTouched, setAccountTouched] = useState(Boolean(seed));
   const lastAccountId = loadLastAccountId();
   const effectiveAccountId =
     accountTouched || !lastAccountId
@@ -157,14 +161,14 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
   useEffect(() => () => window.clearTimeout(longPressRef.current.timer), []);
 
   useEffect(() => {
-    setLedgerType(initialTransaction?.ledger_type ?? initialLedgerType);
-    setType(initialTransaction?.type ?? 'expense');
-    setCurrency(initialTransaction?.currency ?? profile?.default_currency ?? 'TWD');
-    setAmount(initialTransaction ? String(initialTransaction.amount) : '');
-    setCategoryId(initialTransaction?.category_id ?? '');
+    setLedgerType(seed?.ledger_type ?? initialLedgerType);
+    setType(seed?.type ?? 'expense');
+    setCurrency(seed?.currency ?? profile?.default_currency ?? 'TWD');
+    setAmount(seed ? String(seed.amount) : '');
+    setCategoryId(seed?.category_id ?? '');
     setTransactionDate(initialTransaction?.transaction_date ?? todayISO());
-    setPaymentMethod(initialTransaction?.payment_method ?? 'cash');
-    setNote(initialTransaction?.note ?? '');
+    setPaymentMethod(seed?.payment_method ?? 'cash');
+    setNote(seed?.note ?? '');
     setOwnerId(initialTransaction?.owner_id ?? profile?.id ?? '');
     setCoords(
       initialTransaction?.latitude != null && initialTransaction?.longitude != null
@@ -173,7 +177,7 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
     );
     setPlaceName(initialTransaction?.place_name ?? '');
     setError('');
-  }, [initialLedgerType, initialTransaction, profile?.default_currency, profile?.id]);
+  }, [initialLedgerType, initialTransaction, seed, profile?.default_currency, profile?.id]);
 
   useEffect(() => {
     if (categories.length > 0 && !categories.some((category) => category.id === categoryId)) {
