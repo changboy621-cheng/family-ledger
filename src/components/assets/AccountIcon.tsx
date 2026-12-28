@@ -1,7 +1,14 @@
-import { CreditCard, Landmark, PiggyBank, Wallet } from 'lucide-react';
+import { CreditCard, Landmark, PiggyBank, Sprout, TrendingUp, Wallet } from 'lucide-react';
 import type { AccountKind } from '../../types';
 
-const ICONS = { cash: Wallet, bank: Landmark, credit: CreditCard, other: PiggyBank } as const;
+const ICONS = {
+  cash: Wallet,
+  bank: Landmark,
+  credit: CreditCard,
+  other: PiggyBank,
+  investment_core: TrendingUp,
+  investment_satellite: Sprout
+} as const;
 
 /** 帳戶種類圖示：柔色圓角方塊裡的線條圖示；共同帳戶用家庭綠、個人帳戶用個人藍。 */
 export function AccountIcon({ kind, shared, size = 'md' }: { kind: AccountKind; shared: boolean; size?: 'sm' | 'md' }) {

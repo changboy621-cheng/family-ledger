@@ -155,7 +155,7 @@ export interface LedgerAnalysis {
   monthlyExpenseTrend: MonthlyExpensePoint[];
 }
 
-export type AccountKind = 'cash' | 'bank' | 'credit' | 'other';
+export type AccountKind = 'cash' | 'bank' | 'credit' | 'other' | 'investment_core' | 'investment_satellite';
 
 export interface Account {
   id: string;

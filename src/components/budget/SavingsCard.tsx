@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import type { MonthlySummary } from '../../types';
+import { Link } from 'react-router-dom';
+import type { Currency, MonthlySummary } from '../../types';
 import { formatAmount } from '../../lib/currency';
 import { formatRatio } from '../../lib/summaryView';
 import { combineSummaries, computeSavings, HEALTHY_SAVINGS_RATE, savingsTone } from '../../lib/budget';
@@ -7,6 +8,8 @@ import { combineSummaries, computeSavings, HEALTHY_SAVINGS_RATE, savingsTone } f
 interface SavingsCardProps {
   familySummary: MonthlySummary;
   personalSummary: MonthlySummary;
+  /** 本月轉進投資帳戶的金額；沒有投資帳戶時為 null（不顯示）。 */
+  invested?: Record<Currency, number> | null;
 }
 
 const TONE_TEXT = {
@@ -24,7 +27,7 @@ const TONE_BAR = {
 } as const;
 
 // 首頁「本月儲蓄」：家庭帳本＋我的個人帳本合計的收入、支出、結餘與儲蓄率（以 TWD 為主，USD 另列）。
-function SavingsCardBase({ familySummary, personalSummary }: SavingsCardProps) {
+function SavingsCardBase({ familySummary, personalSummary, invested }: SavingsCardProps) {
   const total = combineSummaries(familySummary, personalSummary);
   const twd = computeSavings(total, 'TWD');
   const usd = computeSavings(total, 'USD');
@@ -85,6 +88,16 @@ function SavingsCardBase({ familySummary, personalSummary }: SavingsCardProps) {
           className={twd.balance < 0 ? 'text-red-600' : 'text-slate-900'}
         />
       </dl>
+
+      {invested ? (
+        <Link to="/assets" className="mt-3 flex items-baseline justify-between gap-3 rounded-lg bg-familySoft px-3 py-2 text-sm">
+          <span className="text-family">本月已投入</span>
+          <span className="font-bold text-slate-900">
+            {formatAmount(invested.TWD, 'TWD')}
+            {invested.USD > 0 ? ` ＋ ${formatAmount(invested.USD, 'USD')}` : ''}
+          </span>
+        </Link>
+      ) : null}
 
       {hasUsd ? (
         <p className="mt-3 text-xs text-slate-500">

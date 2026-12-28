@@ -4,8 +4,15 @@ export const ACCOUNT_KINDS: { value: AccountKind; label: string }[] = [
   { value: 'cash', label: '現金' },
   { value: 'bank', label: '銀行' },
   { value: 'credit', label: '信用卡' },
-  { value: 'other', label: '其他' }
+  { value: 'other', label: '其他' },
+  // 需要 017 migration；轉帳進投資帳戶算「已投入」。
+  { value: 'investment_core', label: '投資・核心（指數 ETF）' },
+  { value: 'investment_satellite', label: '投資・衛星（個股）' }
 ];
+
+export function isInvestmentKind(kind: AccountKind): boolean {
+  return kind === 'investment_core' || kind === 'investment_satellite';
+}
 
 export function accountKindLabel(kind: AccountKind): string {
   return ACCOUNT_KINDS.find((item) => item.value === kind)?.label ?? '其他';

@@ -18,7 +18,7 @@ FamilyLedger 是依照 v1.2 規格建立的 PWA，P0 版本包含：
 ## 啟動
 
 1. 複製 `.env.example` 為 `.env.local`，填入 Supabase URL 與 anon key。
-2. 在 Supabase SQL Editor 依檔名順序執行 `supabase/migrations/` 下所有檔案（001 → 016；016_family_settlement.sql 啟用家人分帳結算；015_accounts.sql 啟用資產管理、發票載具匯入去重複與收據照片儲存空間，沒跑之前這些功能會提示尚未啟用、一般記帳不受影響；014_lock_family_membership.sql 鎖住加入家庭權限，**要先跑這支再部署前端**；旅遊記帳需要 010_trips.sql，旅遊花費上地圖需要 011_trip_expense_location.sql，旅遊「手邊現金」需要 012_trip_cash_exchanges.sql，旅遊「幫朋友代墊」需要 013_trip_friend_shares.sql）。之後新增的 migration 也要在上線前補跑。
+2. 在 Supabase SQL Editor 依檔名順序執行 `supabase/migrations/` 下所有檔案（001 → 017；017_investment_accounts_year_review.sql 啟用投資帳戶（核心／衛星）與報表頁的年度總檢查，沒跑之前建投資帳戶會失敗、年度總檢查會提示尚未啟用；016_family_settlement.sql 啟用家人分帳結算；015_accounts.sql 啟用資產管理、發票載具匯入去重複與收據照片儲存空間，沒跑之前這些功能會提示尚未啟用、一般記帳不受影響；014_lock_family_membership.sql 鎖住加入家庭權限，**要先跑這支再部署前端**；旅遊記帳需要 010_trips.sql，旅遊花費上地圖需要 011_trip_expense_location.sql，旅遊「手邊現金」需要 012_trip_cash_exchanges.sql，旅遊「幫朋友代墊」需要 013_trip_friend_shares.sql）。之後新增的 migration 也要在上線前補跑。
 3. 執行：
 
 ```bash

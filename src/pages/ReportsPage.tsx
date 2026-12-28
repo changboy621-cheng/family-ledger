@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Transaction } from '../types';
 import { formatAmount } from '../lib/currency';
 import { buildYearReport, compareMonth } from '../lib/reports';
 import { currentYearMonth } from '../lib/utils';
 import { useReportData } from '../hooks/useReportData';
+import { YearReviewCard } from '../components/reports/YearReviewCard';
+import { isReviewMonth } from '../lib/yearReview';
 
 type Scope = 'all' | 'family' | 'personal';
 const SCOPES: { value: Scope; label: string }[] = [
@@ -34,6 +37,12 @@ export function ReportsPage() {
   const maxMonth = Math.max(1, ...report.months.flatMap((item) => [item.income, item.expense]));
   const maxCategory = report.categories[0]?.total ?? 1;
   const isThisYear = year === Number(thisMonth.slice(0, 4));
+  const { hash } = useLocation();
+
+  // 首頁 12 月提醒連過來（/reports#year-review）時捲到年度總檢查。
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+  }, [hash]);
 
   function changeYear(next: number) {
     setYear(next);
@@ -69,6 +78,9 @@ export function ReportsPage() {
           </button>
         ))}
       </div>
+
+      {/* 12 月的今年放最上面；其他時候放在報表最下面。 */}
+      {isThisYear && isReviewMonth(thisMonth) ? <YearReviewCard year={year} /> : null}
 
       {error ? (
         <section className="rounded-xl border border-red-200 bg-card p-4 text-sm text-slate-600 shadow-sm">
@@ -228,6 +240,7 @@ export function ReportsPage() {
           ) : null}
         </>
       )}
+      {isThisYear && isReviewMonth(thisMonth) ? null : <YearReviewCard year={year} />}
     </div>
   );
 }

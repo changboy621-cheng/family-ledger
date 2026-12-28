@@ -25,7 +25,7 @@ import { supabase } from '../../lib/supabase';
 import { newClientId } from '../../lib/offlineQueue';
 import type { ReceiptScan } from '../../lib/receipt';
 import { useAccounts } from '../../hooks/useAccounts';
-import { paymentMethodForKind } from '../../lib/accounts';
+import { isInvestmentKind, paymentMethodForKind } from '../../lib/accounts';
 import { loadLastAccountId, saveLastAccountId } from '../../lib/lastLedger';
 
 interface TransactionFormProps {
@@ -72,7 +72,8 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
   const [placeName, setPlaceName] = useState(initialTransaction?.place_name ?? '');
   // 資產管理：付款帳戶。新增時預設上次用的帳戶（同幣別才帶入）。
   const { activeAccounts, status: accountStatus } = useAccounts();
-  const accountChoices = activeAccounts.filter((account) => account.currency === currency);
+  // 投資帳戶不拿來付日常開銷，記一筆時不列出（轉帳進投資帳戶請到資產頁）。
+  const accountChoices = activeAccounts.filter((account) => account.currency === currency && !isInvestmentKind(account.kind));
   const accountsEnabled = accountStatus === 'ready' && activeAccounts.length > 0;
   const [accountId, setAccountId] = useState<string | null>(seed ? seed.account_id ?? null : null);
   const [accountTouched, setAccountTouched] = useState(Boolean(seed));
