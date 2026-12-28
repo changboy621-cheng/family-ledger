@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Delete } from 'lucide-react';
 import type { Currency } from '../../types';
 import { formatAmount } from '../../lib/currency';
@@ -11,6 +12,12 @@ interface AmountInputProps {
   formatResult?: (amount: number) => string;
   /** 自訂輸入框下方的提示文字。 */
   hint?: string;
+  /** 金額框左側（例如幣別切換）。 */
+  leading?: ReactNode;
+  /** 金額框右側（例如拍收據）。 */
+  trailing?: ReactNode;
+  /** 插在金額框與數字鍵之間（記一筆把類別放這裡，選完類別再按數字）。 */
+  between?: ReactNode;
 }
 
 type Key = { key: string; label: string; kind: 'num' | 'op' | 'back' };
@@ -46,7 +53,7 @@ function prettyExpression(value: string) {
   return value.replace(/\*/g, ' × ').replace(/\//g, ' ÷ ').replace(/-/g, ' − ').replace(/\+/g, ' + ');
 }
 
-export function AmountInput({ currency, value, onChange, formatResult, hint }: AmountInputProps) {
+export function AmountInput({ currency, value, onChange, formatResult, hint, leading, trailing, between }: AmountInputProps) {
   const hasOperator = /[+\-*/]/.test(value);
   const result = hasOperator ? evaluateExpression(value) : null;
 
@@ -61,14 +68,20 @@ export function AmountInput({ currency, value, onChange, formatResult, hint }: A
   return (
     <div className="grid gap-2 text-sm font-medium text-slate-700">
       金額
-      <div className="rounded-lg border border-slate-300 bg-card px-4 py-3 text-right">
-        <p className="min-h-9 text-3xl font-semibold text-slate-900">{value ? prettyExpression(value).trim() : '0'}</p>
-        {hasOperator ? (
-          <p className="text-sm font-semibold text-action">= {result !== null ? (formatResult ?? ((amount) => formatAmount(amount, currency)))(result) : '—'}</p>
-        ) : (
-          <p className="text-xs font-normal text-slate-400">{hint ?? (currency === 'TWD' ? '新台幣自動取整數' : '美金兩位小數')}</p>
-        )}
+      <div className="flex items-center gap-3 rounded-lg border border-slate-300 bg-card px-4 py-3">
+        {leading}
+        <div className="min-w-0 flex-1 text-right">
+          <p className="min-h-9 truncate text-3xl font-semibold text-slate-900">{value ? prettyExpression(value).trim() : '0'}</p>
+          {hasOperator ? (
+            <p className="text-sm font-semibold text-action">= {result !== null ? (formatResult ?? ((amount) => formatAmount(amount, currency)))(result) : '—'}</p>
+          ) : (
+            <p className="text-xs font-normal text-slate-400">{hint ?? (currency === 'TWD' ? '新台幣自動取整數' : '美金兩位小數')}</p>
+          )}
+        </div>
+        {trailing}
       </div>
+
+      {between}
 
       <div className="grid grid-cols-4 gap-2">
         {KEYPAD.flat().map((item) => (

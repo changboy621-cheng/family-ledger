@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Currency, LedgerType, PaymentMethod, Transaction, TransactionType } from '../../types';
-import { normalizeAmount } from '../../lib/currency';
+import { currencies, normalizeAmount } from '../../lib/currency';
 import { getErrorMessage } from '../../lib/errors';
 import { paymentMethodLabel } from '../../lib/constants';
 import { todayISO } from '../../lib/utils';
@@ -15,17 +15,17 @@ import { useUIStore } from '../../store/uiStore';
 import type { TransactionInput } from '../../hooks/useTransactions';
 import { AmountInput } from '../common/AmountInput';
 import { CategoryPicker } from '../common/CategoryPicker';
-import { CurrencySelector } from '../common/CurrencySelector';
 import { LocationPicker } from '../common/LocationPicker';
 import { Modal } from '../common/Modal';
 import { MoveToTripModal } from '../trip/MoveToTripModal';
 import { AccountIcon } from '../assets/AccountIcon';
-import { ReceiptScanner } from './ReceiptScanner';
+import { ReceiptScanButton, ReceiptScanStatus } from './ReceiptScanner';
+import { useReceiptScanner } from './useReceiptScanner';
 import { supabase } from '../../lib/supabase';
 import { newClientId } from '../../lib/offlineQueue';
 import type { ReceiptScan } from '../../lib/receipt';
 import { useAccounts } from '../../hooks/useAccounts';
-import { paymentMethodForKind } from '../../lib/accounts';
+import { isInvestmentKind, paymentMethodForKind } from '../../lib/accounts';
 import { loadLastAccountId, saveLastAccountId } from '../../lib/lastLedger';
 
 interface TransactionFormProps {
@@ -35,18 +35,22 @@ interface TransactionFormProps {
   initialTransaction?: Transaction | null;
   /** 有傳入時，編輯支出可「移到旅遊帳本」（搬過去後用它刪掉原本那筆）。 */
   onDelete?: (transactionId: string) => Promise<void>;
+  /** 「再記一筆一樣的」：帶入這筆的帳本、收支、金額、類別、付款與備註，日期用今天，存成新的一筆。 */
+  copyFrom?: Transaction | null;
 }
 
-export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialTransaction, onDelete }: TransactionFormProps) {
+export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialTransaction, onDelete, copyFrom }: TransactionFormProps) {
+  // 欄位初值：編輯用原本那筆；複製用來源那筆（但日期、發票、照片、地點不沿用）。
+  const seed = initialTransaction ?? copyFrom ?? null;
   const profile = useAuthStore((state) => state.profile);
-  const [ledgerType, setLedgerType] = useState<LedgerType>(initialTransaction?.ledger_type ?? initialLedgerType);
-  const [type, setType] = useState<TransactionType>(initialTransaction?.type ?? 'expense');
-  const [currency, setCurrency] = useState<Currency>(initialTransaction?.currency ?? profile?.default_currency ?? 'TWD');
-  const [amount, setAmount] = useState(initialTransaction ? String(initialTransaction.amount) : '');
-  const [categoryId, setCategoryId] = useState(initialTransaction?.category_id ?? '');
+  const [ledgerType, setLedgerType] = useState<LedgerType>(seed?.ledger_type ?? initialLedgerType);
+  const [type, setType] = useState<TransactionType>(seed?.type ?? 'expense');
+  const [currency, setCurrency] = useState<Currency>(seed?.currency ?? profile?.default_currency ?? 'TWD');
+  const [amount, setAmount] = useState(seed ? String(seed.amount) : '');
+  const [categoryId, setCategoryId] = useState(seed?.category_id ?? '');
   const [transactionDate, setTransactionDate] = useState(initialTransaction?.transaction_date ?? todayISO());
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialTransaction?.payment_method ?? 'cash');
-  const [note, setNote] = useState(initialTransaction?.note ?? '');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(seed?.payment_method ?? 'cash');
+  const [note, setNote] = useState(seed?.note ?? '');
   const [ownerId, setOwnerId] = useState(initialTransaction?.owner_id ?? profile?.id ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -68,10 +72,11 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
   const [placeName, setPlaceName] = useState(initialTransaction?.place_name ?? '');
   // 資產管理：付款帳戶。新增時預設上次用的帳戶（同幣別才帶入）。
   const { activeAccounts, status: accountStatus } = useAccounts();
-  const accountChoices = activeAccounts.filter((account) => account.currency === currency);
+  // 投資帳戶不拿來付日常開銷，記一筆時不列出（轉帳進投資帳戶請到資產頁）。
+  const accountChoices = activeAccounts.filter((account) => account.currency === currency && !isInvestmentKind(account.kind));
   const accountsEnabled = accountStatus === 'ready' && activeAccounts.length > 0;
-  const [accountId, setAccountId] = useState<string | null>(initialTransaction ? initialTransaction.account_id ?? null : null);
-  const [accountTouched, setAccountTouched] = useState(Boolean(initialTransaction));
+  const [accountId, setAccountId] = useState<string | null>(seed ? seed.account_id ?? null : null);
+  const [accountTouched, setAccountTouched] = useState(Boolean(seed));
   const lastAccountId = loadLastAccountId();
   const effectiveAccountId =
     accountTouched || !lastAccountId
@@ -157,14 +162,14 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
   useEffect(() => () => window.clearTimeout(longPressRef.current.timer), []);
 
   useEffect(() => {
-    setLedgerType(initialTransaction?.ledger_type ?? initialLedgerType);
-    setType(initialTransaction?.type ?? 'expense');
-    setCurrency(initialTransaction?.currency ?? profile?.default_currency ?? 'TWD');
-    setAmount(initialTransaction ? String(initialTransaction.amount) : '');
-    setCategoryId(initialTransaction?.category_id ?? '');
+    setLedgerType(seed?.ledger_type ?? initialLedgerType);
+    setType(seed?.type ?? 'expense');
+    setCurrency(seed?.currency ?? profile?.default_currency ?? 'TWD');
+    setAmount(seed ? String(seed.amount) : '');
+    setCategoryId(seed?.category_id ?? '');
     setTransactionDate(initialTransaction?.transaction_date ?? todayISO());
-    setPaymentMethod(initialTransaction?.payment_method ?? 'cash');
-    setNote(initialTransaction?.note ?? '');
+    setPaymentMethod(seed?.payment_method ?? 'cash');
+    setNote(seed?.note ?? '');
     setOwnerId(initialTransaction?.owner_id ?? profile?.id ?? '');
     setCoords(
       initialTransaction?.latitude != null && initialTransaction?.longitude != null
@@ -173,7 +178,7 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
     );
     setPlaceName(initialTransaction?.place_name ?? '');
     setError('');
-  }, [initialLedgerType, initialTransaction, profile?.default_currency, profile?.id]);
+  }, [initialLedgerType, initialTransaction, seed, profile?.default_currency, profile?.id]);
 
   useEffect(() => {
     if (categories.length > 0 && !categories.some((category) => category.id === categoryId)) {
@@ -188,6 +193,17 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
     if (scan.amount) setAmount(String(scan.amount));
     if (scan.date) setTransactionDate(scan.date);
     if (scan.invoiceNumber) setInvoiceNumber(scan.invoiceNumber);
+  }
+
+  const receiptScanner = useReceiptScanner(applyReceiptScan);
+
+  function cycleCurrency() {
+    const index = currencies.findIndex((item) => item.code === currency);
+    setCurrency(currencies[(index + 1) % currencies.length].code);
+  }
+
+  function currencyLabel(code: Currency) {
+    return currencies.find((item) => item.code === code)?.label ?? code;
   }
 
   /** 勾選保存照片時，壓縮後上傳到 receipts/{家庭}/{自己}/；失敗或離線就不存照片，帳照記。 */
@@ -315,7 +331,7 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
     </label>
   );
 
-  const dialogTitle = initialTransaction ? '編輯交易' : '新增記帳';
+  const dialogTitle = initialTransaction ? '編輯交易' : '記一筆';
 
   if (movingToTrip && initialTransaction && onDelete) {
     return (
@@ -338,39 +354,84 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
       </div>
 
       <form className="mt-5 grid gap-5" onSubmit={handleSubmit}>
-          <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
-            {(['family', 'personal'] as LedgerType[]).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={ledgerType === option}
-                className={`rounded-md px-3 py-2.5 text-sm font-bold transition ${
-                  ledgerType === option
-                    ? `${option === 'family' ? 'bg-family' : 'bg-personal'} text-white shadow-sm`
-                    : 'text-slate-500'
-                }`}
-                onClick={() => setLedgerType(option)}
-              >
-                {ledgerType === option ? '✓ ' : ''}
-                {option === 'family' ? '家庭帳本' : '個人帳本'}
-              </button>
-            ))}
+          {/* 頂部一列：帳本（家庭綠／個人藍，附 ✓ 文字）＋支出／收入。 */}
+          <div className="flex items-stretch gap-2">
+            <div className="grid flex-1 grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+              {(['family', 'personal'] as LedgerType[]).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={ledgerType === option}
+                  className={`rounded-md px-2 py-2.5 text-sm font-bold transition ${
+                    ledgerType === option
+                      ? `${option === 'family' ? 'bg-family' : 'bg-personal'} text-white shadow-sm`
+                      : 'text-slate-500'
+                  }`}
+                  onClick={() => setLedgerType(option)}
+                >
+                  {ledgerType === option ? '✓ ' : ''}
+                  {option === 'family' ? '家庭帳本' : '個人帳本'}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+              {(['expense', 'income'] as TransactionType[]).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={type === option}
+                  className={`rounded-md px-3 text-sm font-semibold ${
+                    type === option ? 'bg-slate-900 text-white' : 'text-slate-600'
+                  }`}
+                  onClick={() => setType(option)}
+                >
+                  {option === 'expense' ? '支出' : '收入'}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex gap-2">
-            {(['expense', 'income'] as TransactionType[]).map((option) => (
+          {receiptScanner.input}
+          {/* 金額第一：幣別在金額框左側、拍收據在右側；選好類別再按數字。 */}
+          <AmountInput
+            currency={currency}
+            value={amount}
+            onChange={setAmount}
+            leading={
               <button
-                key={option}
                 type="button"
-                className={`rounded-full px-4 py-2 text-sm font-semibold ${
-                  type === option ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
-                }`}
-                onClick={() => setType(option)}
+                className="h-11 shrink-0 rounded-lg bg-slate-100 px-3 text-sm font-bold text-slate-700"
+                aria-label={`幣別：${currencyLabel(currency)}，點一下切換`}
+                onClick={cycleCurrency}
               >
-                {option === 'expense' ? '支出' : '收入'}
+                {currency}
               </button>
-            ))}
-          </div>
+            }
+            trailing={type === 'expense' ? <ReceiptScanButton scanner={receiptScanner} hasFile={Boolean(receiptFile)} /> : null}
+            between={
+              <>
+                <ReceiptScanStatus
+                  scanner={receiptScanner}
+                  file={receiptFile}
+                  keepPhoto={keepPhoto}
+                  onKeepPhotoChange={setKeepPhoto}
+                  onClear={() => {
+                    setReceiptFile(null);
+                    setInvoiceNumber(initialTransaction?.invoice_number ?? null);
+                  }}
+                />
+                <CategoryPicker
+                  categories={categories}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  onCreate={createCategory}
+                  onUpdate={updateCategory}
+                  onDelete={deleteCategory}
+                  quickChips={8}
+                />
+              </>
+            }
+          />
 
           {!selectedAccount ? (
             <div className="flex gap-2">
@@ -378,6 +439,7 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
                 <button
                   key={option}
                   type="button"
+                  aria-pressed={paymentMethod === option}
                   className={`rounded-full px-4 py-2 text-sm font-semibold ${
                     paymentMethod === option ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
                   }`}
@@ -388,30 +450,6 @@ export function TransactionForm({ initialLedgerType, onSubmit, onClose, initialT
               ))}
             </div>
           ) : null}
-
-          {type === 'expense' ? (
-            <ReceiptScanner
-              file={receiptFile}
-              keepPhoto={keepPhoto}
-              onKeepPhotoChange={setKeepPhoto}
-              onScanned={applyReceiptScan}
-              onClear={() => {
-                setReceiptFile(null);
-                setInvoiceNumber(initialTransaction?.invoice_number ?? null);
-              }}
-            />
-          ) : null}
-
-          <CurrencySelector value={currency} onChange={setCurrency} />
-          <AmountInput currency={currency} value={amount} onChange={setAmount} />
-          <CategoryPicker
-            categories={categories}
-            value={categoryId}
-            onChange={setCategoryId}
-            onCreate={createCategory}
-            onUpdate={updateCategory}
-            onDelete={deleteCategory}
-          />
 
           {noteField}
 

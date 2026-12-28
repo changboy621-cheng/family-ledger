@@ -219,7 +219,7 @@ export const accountSchema = z.object({
   family_id: z.string(),
   owner_id: z.string().nullable(),
   name: z.string(),
-  kind: z.enum(['cash', 'bank', 'credit', 'other']).catch('other'),
+  kind: z.enum(['cash', 'bank', 'credit', 'other', 'investment_core', 'investment_satellite']).catch('other'),
   currency: currencySchema,
   opening_balance: z.coerce.number().catch(0),
   sort_order: z.coerce.number().catch(0),

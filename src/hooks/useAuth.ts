@@ -230,6 +230,15 @@ export function useAuth() {
     if (profile?.family_id) await useReferenceStore.getState().reloadMembers(profile.family_id);
   }
 
+  async function updateDefaultCurrency(currency: Currency) {
+    if (!session?.user.id) {
+      throw new Error('請先登入，才能修改預設幣別。');
+    }
+    const { error } = await supabase.from('user_profiles').update({ default_currency: currency }).eq('id', session.user.id);
+    if (error) throw error;
+    await loadProfileIntoStore(session.user.id);
+  }
+
   async function updateFamilyName(rawName: string) {
     if (!session?.user.id) {
       throw new Error('請先登入，才能修改家庭名稱。');
@@ -294,6 +303,7 @@ export function useAuth() {
     completeOnboarding,
     onboardingDraft: loadOnboardingDraft(),
     updateDisplayName,
+    updateDefaultCurrency,
     updateFamilyName,
     updateCategoryOrder,
     signOut

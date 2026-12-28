@@ -193,3 +193,52 @@ describe('觸控長按釘選', () => {
     expect(localStorage.getItem('fl:pinned-notes:family:expense')).toBeNull();
   });
 });
+
+describe('記一筆版面與「再記一筆一樣的」', () => {
+  it('金額框在類別之前，幣別按鈕可切換 TWD/USD', () => {
+    renderForm();
+    const currencyButton = screen.getByRole('button', { name: /幣別：/ });
+    expect(currencyButton).toHaveTextContent('TWD');
+    fireEvent.click(currencyButton);
+    expect(currencyButton).toHaveTextContent('USD');
+    // 金額框（幣別鈕在框內）出現在類別之前
+    const category = screen.getByLabelText('類別');
+    expect(currencyButton.compareDocumentPosition(category) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('copyFrom 帶入金額、類別、備註與付款，日期用今天、存成新的一筆', async () => {
+    const onSubmit = vi.fn(async () => {});
+    render(
+      <TransactionForm
+        initialLedgerType="family"
+        onSubmit={onSubmit}
+        onClose={vi.fn()}
+        copyFrom={{
+          id: 'old',
+          family_id: 'fam1',
+          owner_id: 'u2',
+          ledger_type: 'family',
+          type: 'expense',
+          amount: 1200,
+          currency: 'TWD',
+          category_id: 'c-car',
+          note: '加油',
+          payment_method: 'card',
+          transaction_date: '2026-01-02',
+          invoice_number: 'AB12345678',
+          created_at: '',
+          updated_at: ''
+        }}
+      />
+    );
+    expect(screen.getByText('1200')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '儲存交易' }));
+    });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const input = (onSubmit.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(input).toMatchObject({ amount: 1200, category_id: 'c-car', note: '加油', payment_method: 'card', owner_id: 'u1' });
+    expect(input.transaction_date).not.toBe('2026-01-02');
+    expect(input.invoice_number).toBeNull();
+  });
+});

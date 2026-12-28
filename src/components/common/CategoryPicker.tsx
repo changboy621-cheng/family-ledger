@@ -11,12 +11,14 @@ interface CategoryPickerProps {
   onCreate?: (name: string, icon: string) => Promise<Category>;
   onUpdate?: (id: string, name: string, icon: string) => Promise<Category>;
   onDelete?: (id: string) => Promise<void>;
+  /** 顯示前 N 個類別的點選格子（記一筆用，一點就選）；其餘類別仍在下拉選單。 */
+  quickChips?: number;
 }
 
 // editId 為 null 代表新增模式；為字串代表正在編輯該類別。
 type EditorState = { editId: string | null; name: string; icon: string } | null;
 
-export function CategoryPicker({ categories, value, onChange, onCreate, onUpdate, onDelete }: CategoryPickerProps) {
+export function CategoryPicker({ categories, value, onChange, onCreate, onUpdate, onDelete, quickChips }: CategoryPickerProps) {
   const [editor, setEditor] = useState<EditorState>(null);
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(false);
@@ -83,10 +85,39 @@ export function CategoryPicker({ categories, value, onChange, onCreate, onUpdate
     }
   }
 
+  const chips = quickChips ? categories.slice(0, quickChips) : [];
+
   return (
     <div className="grid gap-2">
+      {chips.length > 0 ? (
+        <div role="group" aria-label="常用類別" className="grid grid-cols-4 gap-2">
+          {chips.map((category) => {
+            const active = category.id === value;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange(category.id)}
+                className={cn(
+                  'grid min-h-14 place-items-center gap-0.5 rounded-lg border-2 px-1 py-1.5 text-xs font-semibold transition',
+                  active ? 'border-action bg-actionSoft text-action' : 'border-slate-200 bg-card text-slate-700'
+                )}
+              >
+                <span className="text-xl leading-none" aria-hidden="true">
+                  {category.icon}
+                </span>
+                <span className="max-w-full truncate">
+                  {active ? '✓ ' : ''}
+                  {category.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       <label className="grid gap-2">
-        <span className="text-sm font-medium text-slate-700">類別</span>
+        <span className="text-sm font-medium text-slate-700">{chips.length > 0 ? '全部類別' : '類別'}</span>
         <select
           aria-label="類別"
           className="h-11 rounded-lg border border-slate-300 bg-card px-3 text-slate-900 outline-none focus:border-action focus:ring-2 focus:ring-action/30"

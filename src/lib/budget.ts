@@ -136,3 +136,72 @@ export function parseBudgetInput(raw: string, currency: Currency): number | null
   if (!Number.isFinite(value) || value < 0) return null;
   return currency === 'TWD' ? Math.round(value) : Math.round(value * 100) / 100;
 }
+
+export interface Spendable {
+  /** 有設定總預算的帳本的總預算合計（TWD）。 */
+  budget: number;
+  /** 這些帳本本月已花（TWD 支出）。 */
+  spent: number;
+  /** 還能花 = 預算 − 已花；超支為負值。 */
+  remaining: number;
+  /** 含今天在內，這個月還剩幾天。 */
+  daysLeft: number;
+  /** 每天可花 = max(還能花, 0) ÷ 剩餘天數（四捨五入到整數元）。 */
+  perDay: number;
+  /** 已用比例（已花 ÷ 預算）。 */
+  ratio: number;
+}
+
+/**
+ * 首頁主角「這個月還能花」：只算新台幣「總預算」（家庭總預算＋我的個人總預算）。
+ * 某本帳沒有總預算，它的支出就不算進來（避免沒設預算的帳把數字拉成負的）；兩本都沒有回傳 null。
+ */
+export function computeSpendable(
+  budgets: Budget[],
+  profileId: string,
+  familyTransactions: Transaction[],
+  personalTransactions: Transaction[],
+  now: Date = new Date()
+): Spendable | null {
+  let budget = 0;
+  let spent = 0;
+  let hasBudget = false;
+  const ledgers: Array<[LedgerType, Transaction[]]> = [
+    ['family', familyTransactions],
+    ['personal', personalTransactions]
+  ];
+  for (const [ledgerType, transactions] of ledgers) {
+    const total = budgetsForLedger(budgets, ledgerType, profileId).find(
+      (item) => item.category_id === null && item.currency === 'TWD'
+    );
+    if (!total) continue;
+    hasBudget = true;
+    budget += total.amount;
+    const [progress] = computeBudgetProgress([total], transactions);
+    spent += progress.spent;
+  }
+  if (!hasBudget) return null;
+
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft = daysInMonth - now.getDate() + 1;
+  const remaining = budget - spent;
+  return {
+    budget,
+    spent,
+    remaining,
+    daysLeft,
+    perDay: Math.round(Math.max(remaining, 0) / daysLeft),
+    ratio: budget > 0 ? spent / budget : 0
+  };
+}
+
+/** 首頁「最近記帳」：合併多本帳，依日期、再依建立時間由新到舊，取前 n 筆。 */
+export function latestTransactions(lists: Transaction[][], n = 5): Transaction[] {
+  return lists
+    .flat()
+    .sort(
+      (a, b) =>
+        b.transaction_date.localeCompare(a.transaction_date) || (b.created_at ?? '').localeCompare(a.created_at ?? '')
+    )
+    .slice(0, n);
+}

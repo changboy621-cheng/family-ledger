@@ -72,3 +72,20 @@ describe('CategoryPicker（下拉選單）', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('c3'));
   });
 });
+
+describe('CategoryPicker（常用類別格子）', () => {
+  it('quickChips 顯示前 N 個類別，一點就選，已選的標 ✓ 與 aria-pressed', () => {
+    const onChange = vi.fn();
+    render(<CategoryPicker categories={categories} value="c1" onChange={onChange} quickChips={1} />);
+
+    const group = screen.getByRole('group', { name: '常用類別' });
+    const chips = group.querySelectorAll('button');
+    expect(chips).toHaveLength(1);
+    expect(chips[0].getAttribute('aria-pressed')).toBe('true');
+    expect(chips[0].textContent).toContain('✓');
+
+    // 其他類別仍可從下拉選單選
+    fireEvent.change(screen.getByLabelText('類別'), { target: { value: 'c2' } });
+    expect(onChange).toHaveBeenCalledWith('c2');
+  });
+});

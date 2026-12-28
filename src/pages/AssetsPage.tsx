@@ -12,6 +12,7 @@ import { AccountIcon } from '../components/assets/AccountIcon';
 import { AccountForm } from '../components/assets/AccountForm';
 import { TransferForm } from '../components/assets/TransferForm';
 import { NetWorthChart } from '../components/assets/NetWorthChart';
+import { AllocationCard } from '../components/assets/AllocationCard';
 
 export function AssetsPage() {
   const profile = useAuthStore((state) => state.profile);
@@ -145,6 +146,8 @@ export function AssetsPage() {
       </section>
 
       {accounts.length > 0 ? <NetWorthChart points={series} currency="TWD" /> : null}
+
+      {accounts.length > 0 ? <AllocationCard accounts={accounts} balances={balances} /> : null}
 
       {renderGroup('家庭共同帳戶', shared, '還沒有共同帳戶。家用現金、共同存款可以建在這裡。')}
       {renderGroup('我的帳戶', mine, '還沒有個人帳戶。只有你看得到。')}
